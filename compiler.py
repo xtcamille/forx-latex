@@ -266,7 +266,7 @@ def compile_project(
     log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else "\n".join(stdout_all)
     stderr_text = "\n".join(stderr_all)
     parsed = parse_compile_log(log_text, stderr_text, main_file=main_file)
-    ok = (returncode == 0) and pdf_path.is_file()
+    ok = (returncode == 0) and pdf_path.is_file() and not parsed["errors"]
     page_count = count_pdf_pages(pdf_path) if pdf_path.is_file() else None
 
     tail_lines = (log_text or stderr_text).splitlines()[-40:]
@@ -283,7 +283,11 @@ def compile_project(
         warnings=parsed["warnings"],
         overfulls=parsed["overfulls"],
         raw_log_tail="\n".join(tail_lines),
-        hint="编译成功" if ok else "编译存在错误，可调用 AI 自愈或查看结构化错误列表。",
+        hint=("编译成功" if ok else
+              "PDF 存在缺字；中文稿请在导言区加载 \\usepackage[UTF8,scheme=plain,fontset=fandol]{ctex}，"
+              "并使用 Tectonic 或 XeLaTeX。已有中文配置时请检查字体是否覆盖缺失字符。"
+              if any(e.code == "missing_glyph" for e in parsed["errors"]) else
+              "编译存在错误，可调用 AI 自愈或查看结构化错误列表。"),
     )
 
 

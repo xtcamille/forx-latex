@@ -222,3 +222,39 @@ def test_preflight_checker_and_export_zip(tmp_path):
     with zipfile.ZipFile(out_zip) as zf:
         names = zf.namelist()
         assert "main.tex" in names and "refs.bib" in names and "main.aux" not in names
+
+
+def test_missing_glyph_is_reported_even_when_tex_exits_successfully(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    (tmp_path / "main.tex").write_text(r"\documentclass{article}\begin{document}中文\end{document}", encoding="utf-8")
+    meta = compiler.ProjectMeta(id="probe", name="probe", workspace_dir=str(tmp_path), created_at=now, updated_at=now)
+    monkeypatch.setattr(compiler, "_resolve_compiler_command", lambda *args: ("tectonic", "tectonic"))
+    def run(*args, **kwargs):
+        (tmp_path / "main.pdf").write_bytes(b"%PDF-1.5")
+        (tmp_path / "main.log").write_text("Missing character: There is no 中 (U+4E2D) in font Latin!\n" * 100, encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+    monkeypatch.setattr(compiler.subprocess, "run", run)
+    result = compiler.compile_project(meta)
+    assert not result.ok and result.pdf_path
+    assert len(result.errors) == 1 and result.errors[0].code == "missing_glyph"
+    assert "ctex" in result.hint
+
+
+def test_latexmk_honors_unicode_document_class(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    meta = compiler.ProjectMeta(id="probe", name="probe", workspace_dir=str(tmp_path), created_at=now, updated_at=now)
+    monkeypatch.setattr(compiler, "_resolve_compiler_command", lambda *args: ("latexmk", "latexmk"))
+    commands = []
+    def run(cmd, **kwargs):
+        commands.append(cmd)
+        (tmp_path / "main.pdf").write_bytes(b"%PDF-1.5")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+    monkeypatch.setattr(compiler.subprocess, "run", run)
+    for cls in ("ctexart", "ctexbook", "article"):
+        (tmp_path / "main.tex").write_text("\\documentclass{" + cls + "}\\begin{document}Test\\end{document}", encoding="utf-8")
+        assert compiler.compile_project(meta).ok
+        assert ("-xelatex" in commands[-1]) == cls.startswith("ctex")

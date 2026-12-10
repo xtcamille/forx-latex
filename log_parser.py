@@ -125,4 +125,12 @@ def parse_compile_log(log_text: str, stderr_text: str = "", *, main_file: str = 
             else:
                 add_item(warnings, "warning", fname, ln, msg, code="tectonic_warning")
 
+    # XeTeX can exit successfully while silently dropping every Chinese glyph.
+    missing = [line.strip() for line in lines if line.startswith("Missing character:")]
+    if missing:
+        add_item(errors, "error", main_file, None,
+                 f"字体缺少字符，PDF 存在文字丢失（{len(missing)} 条缺字记录）。"
+                 "中文文档请加载 ctex 或 xeCJK 并配置中文字体。",
+                 code="missing_glyph", snippet="\n".join(missing[:3]))
+
     return {"errors": errors, "warnings": warnings, "overfulls": overfulls}

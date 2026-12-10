@@ -240,11 +240,8 @@ def parse_project(workspace: Path, main_file: str = "main.tex") -> ProjectStruct
         for bib in sorted(ws.rglob("*.bib")):
             bib_files.append(bib.relative_to(ws).as_posix())
 
-    rec_engine = "tectonic"
-    if needs_xelatex:
-        # Tectonic uses a XeTeX-derived engine natively and handles Unicode/ctex well,
-        # while TeX Live / MiKTeX users should use xelatex for CJK/fontspec.
-        rec_engine = "tectonic"
+    # Preserve the Unicode requirement for the classic latexmk backend.
+    rec_engine = "xelatex" if needs_xelatex else "tectonic"
 
     return ProjectStructure(
         main_file=resolved_main,

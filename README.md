@@ -54,6 +54,16 @@ hermes latex setup
 | `latex_setup_compiler` | 检测 / 安装 Tectonic 编译器 |
 | `latex_project_chat` | 以 `materials/` 资料为事实依据打磨章节，生成可审阅补丁 |
 
+## 英文模板中撰写中文
+
+IEEE/ACM 等英文模板需要在主文件导言区（`\begin{document}` 前）添加中文支持：
+
+```latex
+\usepackage[UTF8,scheme=plain,fontset=fandol]{ctex}
+```
+
+使用 Tectonic 或 XeLaTeX 编译。Fandol 字体随 TeX 宏包提供，首次使用 Tectonic 时可能需要联网下载。`scheme=plain` 保留原模板的标题命名习惯；如果模板已配置 ctex/xeCJK，请调整现有配置，避免重复加载。缺字日志会作为错误展示，即使编译器返回成功，也不能认为 PDF 内容完整。
+
 ## 许可证
 
 MIT
